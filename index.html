@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TrueSpare</title>
+<meta name="description" content="Two-wheeler spare parts: search by part, vehicle or brand, see your price and order for delivery.">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+html{color-scheme:light}
+body{margin:0}
+
+/* Layout: sticky search header, then a plain ruled list; part name left, MRP and stock right. */
+:root{
+  --bg:#f2f3f1; --surface:#ffffff; --ink:#16191c; --muted:#5d666d; --line:#dcdfdc;
+  --accent:#c2410c; --accent-ink:#ffffff; --chip:#e7e9e6;
+  --good:#166534; --good-bg:#dcf0e2; --warn:#92400e; --warn-bg:#fbe9c8; --bad:#991b1b; --bad-bg:#f8dada;
+  --head:"Space Grotesk","Inter",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111416; --surface:#1a1e21; --ink:#eceeed; --muted:#9aa4aa; --line:#2b3135;
+  --accent:#fb923c; --accent-ink:#1a0e05; --chip:#262c30;
+  --good:#86e0a3; --good-bg:#17301f; --warn:#f6c76b; --warn-bg:#3a2c10; --bad:#f5a3a3; --bad-bg:#3d1b1b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111416; --surface:#1a1e21; --ink:#eceeed; --muted:#9aa4aa; --line:#2b3135;
+  --accent:#fb923c; --accent-ink:#1a0e05; --chip:#262c30;
+  --good:#86e0a3; --good-bg:#17301f; --warn:#f6c76b; --warn-bg:#3a2c10; --bad:#f5a3a3; --bad-bg:#3d1b1b; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-family:var(--head);font-size:1.35rem;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);font-size:.8rem}
+.who{font:inherit;font-size:.85rem;font-weight:600;padding:6px 12px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;flex:none;white-space:nowrap}
+.who.on{background:var(--chip);border-color:transparent;color:var(--ink)}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,12,14,.55);display:flex;align-items:center;justify-content:center;padding:16px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{width:min(400px,100%);max-height:100%;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:10px}
+.sheet h2{font-family:var(--head);font-size:1.15rem;margin:0}
+.sheet label.f{font-size:.82rem;font-weight:600;display:grid;gap:4px}
+.sheet input[type=text],.sheet input[type=tel]{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.sheet input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-size:.82rem;font-weight:600;padding:0;margin-bottom:6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer;font-weight:600}
+.opt:has(input:checked){border-color:var(--accent);background:var(--chip)}
+.opt small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.err{color:var(--bad);font-size:.82rem;margin:0;min-height:1.1em}
+.row{display:flex;gap:8px;justify-content:flex-end}
+button.ghost{font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.fine{color:var(--muted);font-size:.76rem;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.92rem;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.was{font-size:.78rem;color:var(--muted);text-decoration:line-through;font-variant-numeric:tabular-nums}
+.save{font-size:.74rem;font-weight:600;color:var(--good)}
+.fixed{font-size:.74rem;color:var(--muted)}
+.hint{margin:12px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:.85rem}
+.lnk{font:inherit;font-weight:600;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.cc{margin-top:8px;display:flex;justify-content:flex-end}
+.add{font:inherit;font-size:.82rem;font-weight:600;padding:5px 16px;border-radius:8px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+.add[disabled]{opacity:.55;cursor:not-allowed;border-color:var(--line);color:var(--muted)}
+.step{display:inline-flex;align-items:center;border:1.5px solid var(--accent);border-radius:8px;overflow:hidden}
+.step button{font:inherit;font-weight:700;width:34px;height:30px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.step button[disabled]{opacity:.45;cursor:not-allowed}
+.step span{min-width:32px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar b{font-variant-numeric:tabular-nums}
+.bar small{display:block;opacity:.8}
+.bar button{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.hascart .wrap{padding-bottom:84px}
+#cview,#oview{width:min(460px,100%)}
+.cl{list-style:none;margin:0;padding:0}
+.cl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.cl .n{font-weight:600;font-size:.9rem;overflow-wrap:anywhere}
+.cl .m{font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.cl .t{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.cl .cc{margin:0;grid-column:2;justify-content:flex-end}
+.tot{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.9rem;font-variant-numeric:tabular-nums}
+.tot .g{font-weight:700;font-size:1.05rem}
+.sheet textarea{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical;min-height:72px}
+a.pri{display:inline-block;text-decoration:none;font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;background:var(--accent);color:var(--accent-ink);text-align:center}
+.up input[type=tel]{font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0;width:11rem}
+.hb{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.filters{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.badge{display:inline-block;min-width:1.3em;margin-left:6px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:.72rem;text-align:center}
+#lview{width:min(520px,100%)}
+.ordc{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;background:var(--bg)}
+.ordh{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.ordm{font-size:.78rem;color:var(--muted);overflow-wrap:anywhere}
+.ordl{font-size:.82rem;margin:0;padding-left:16px;overflow-wrap:anywhere}
+.prog{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 0;padding:0;list-style:none}
+.prog li{font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.prog li.d{background:var(--good-bg);color:var(--good)}
+.prog li.c{background:var(--accent);color:var(--accent-ink)}
+.prog li.x{background:var(--bad-bg);color:var(--bad)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.acts button{font:inherit;font-size:.85rem;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer}
+.acts .nx{border:0;background:var(--accent);color:var(--accent-ink)}
+.acts .cx{border:1.5px solid var(--line);background:transparent;color:var(--ink)}
+.acts button[disabled]{opacity:.5;cursor:not-allowed}
+#llist{display:grid;gap:10px}
+#kview{width:min(560px,100%)}
+.kr{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.kn{font-weight:600;font-size:.9rem;overflow-wrap:anywhere}
+.kn small{display:block;font-weight:400;color:var(--muted);font-size:.76rem}
+.kin{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.kr label{font-size:.72rem;color:var(--muted);display:grid;gap:2px}
+.kr input,#ksearch,#kfile{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+.kr input{width:6.5rem}
+#ksearch{width:100%;padding:10px 12px}
+button.pri[disabled]{opacity:.45;cursor:not-allowed}
+.ksum{font-size:.88rem;margin:0;padding:10px 12px;border-radius:8px;background:var(--chip)}
+.search{margin-top:10px;display:flex;gap:8px}
+.search input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.search input:focus,.chip:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.veh{margin-top:8px;display:flex;gap:8px}
+.veh select{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.fits{font-size:.78rem;margin-top:4px;color:var(--ink)}
+.fits span{color:var(--muted);font-weight:600}
+.chips{display:flex;gap:6px;margin-top:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip{flex:none;font:inherit;font-size:.85rem;font-weight:500;padding:6px 12px;border-radius:999px;border:1px solid transparent;background:var(--chip);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;margin-top:10px;font-size:.82rem;color:var(--muted)}
+.meta label{display:flex;gap:6px;align-items:center;cursor:pointer}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.l{min-width:0}
+.name{font-weight:600;overflow-wrap:anywhere}
+.pn{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.co{font-size:.78rem;color:var(--muted);margin-top:2px}
+.r{flex:none;text-align:right}
+.mrp{font-family:var(--head);font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;margin-top:5px;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px}
+.ok{background:var(--good-bg);color:var(--good)}.few{background:var(--warn-bg);color:var(--warn)}.out{background:var(--bad-bg);color:var(--bad)}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+details{margin:22px 0 40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--muted);font-size:.85rem;margin:8px 0}
+.up{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button.pri{font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+#msg{font-size:.85rem}
+
+.sheet input[type=password]{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;letter-spacing:.2em}
+#atabs{margin-top:0}
+#mlist .kr{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><h1>True<span>Spare</span></h1><div class="hb"><button class="who" id="shopb" type="button" hidden>Shop</button><button class="who" id="ordb" type="button" hidden>Orders<span class="badge" id="obadge" hidden></span></button><button class="who" id="who" type="button">Sign in</button></div></div>
+  <div class="search"><input id="q" type="search" placeholder="Part, part number, brand or vehicle" autocomplete="off" aria-label="Search parts"></div>
+</header>
+<div class="filters">
+  <div class="veh"><select id="mk" aria-label="Vehicle make"><option value="">All makes</option></select><select id="md" aria-label="Vehicle model" disabled><option value="">Choose make first</option></select></div>
+  <div class="chips" id="chips" role="group" aria-label="Brand"></div>
+  <div class="meta"><span id="shown"></span><label for="uni" id="unilab" hidden><input type="checkbox" id="uni" checked> Include parts with no vehicle</label><label for="stock"><input type="checkbox" id="stock"> In stock only</label></div>
+</div>
+<div class="hint" id="cfgwarn" hidden>This app is not connected to Supabase yet. Fill in config.js (see README), then reload.</div>
+<div class="hint" id="neterr" hidden>Could not load the parts list. Showing the last saved list if there is one. <button class="lnk" id="retry" type="button">Try again</button></div>
+<div class="hint" id="hint">Prices shown are MRP. <button class="lnk" id="hintgo" type="button">Sign in</button> to see your price.</div>
+<ul id="list"></ul>
+<div class="empty" id="empty" hidden>Nothing matches. Try a shorter word or the part number.</div>
+</div>
+<div class="bar" id="bar" hidden><div><b id="bn"></b><small id="bt"></small></div><button type="button" id="bview">View cart</button></div>
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="sform" role="dialog" aria-modal="true" aria-labelledby="stitle" novalidate hidden>
+    <h2 id="stitle">Sign in</h2>
+    <div class="chips" id="atabs" role="group" aria-label="Account"></div>
+    <label class="f" for="sname" id="nmrow">Name<input id="sname" type="text" autocomplete="name" placeholder="Your name"></label>
+    <label class="f" for="sphone">Mobile number<input id="sphone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit number"></label>
+    <label class="f" for="spin">6-digit PIN<input id="spin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 digits"></label>
+    <fieldset id="rolefs"><legend>I am a</legend>
+      <label class="opt"><input type="radio" name="role" value="Customer" checked><span>Customer<small>Vehicle owner</small></span></label>
+      <label class="opt"><input type="radio" name="role" value="Mechanic"><span>Mechanic or garage<small>Trade price after the shop approves you</small></span></label>
+    </fieldset>
+    <p class="err" id="serr" role="alert"></p>
+    <div class="row"><button class="ghost" type="button" id="scancel">Cancel</button><button class="pri" type="submit" id="ssub">Continue</button></div>
+    <p class="fine">Remember your PIN. If you forget it, ask the shop to reset it.</p>
+  </form>
+  <div class="sheet" id="cview" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden>
+    <h2 id="ctitle">Your cart</h2>
+    <ul class="cl" id="cl"></ul>
+    <div class="tot" id="ct"></div>
+    <p class="fine" id="cnote"></p>
+    <label class="f" for="caddr">Delivery address<textarea id="caddr" placeholder="House no, street, area, landmark"></textarea></label>
+    <fieldset><legend>Payment</legend>
+      <label class="opt"><input type="radio" name="pay" value="Cash on delivery" checked><span>Cash on delivery</span></label>
+      <label class="opt"><input type="radio" name="pay" value="UPI on delivery"><span>UPI on delivery</span></label>
+    </fieldset>
+    <p class="err" id="cerr" role="alert"></p>
+    <div class="row"><button class="ghost" type="button" id="cclose">Keep shopping</button><button class="pri" type="button" id="cgo">Place order</button></div>
+    <p class="fine">The shop confirms delivery charge and timing. The final price is checked by the shop's server when you place the order.</p>
+  </div>
+  <div class="sheet" id="oview" role="dialog" aria-modal="true" aria-labelledby="otitle" hidden>
+    <h2 id="otitle">Order placed</h2>
+    <p class="fine" id="oid"></p>
+    <textarea id="otext" readonly rows="9" aria-label="Order summary"></textarea>
+    <p class="fine" id="omsg" role="status">Track it any time under Orders. You can also tell the shop on WhatsApp.</p>
+    <div class="row"><button class="ghost" type="button" id="ocopy">Copy text</button><a class="pri" id="owa" target="_blank" rel="noopener" href="https://wa.me/">Tell shop on WhatsApp</a></div>
+    <div class="row"><button class="ghost" type="button" id="odone">Done</button></div>
+  </div>
+  <div class="sheet" id="kview" role="dialog" aria-modal="true" aria-labelledby="ktitle" hidden>
+    <h2 id="ktitle">Shop</h2>
+    <div class="chips" id="ktabs" role="group" aria-label="Shop sections"></div>
+    <div id="kp1">
+      <p class="fine">In Excel, open the Inventory sheet, then File, Save As, CSV (the sheet you are on is saved). Upload that file here. It replaces the stock and prices for everyone. Vehicles typed in the sheet are used; a part with an empty vehicle cell keeps the vehicles already in the app.</p>
+      <input type="file" id="kfile" accept=".csv,text/csv" aria-label="Stock sheet CSV">
+      <div class="row"><button class="ghost" type="button" id="kread">Read file</button></div>
+      <p class="ksum" id="ksum" role="status" hidden></p>
+      <div class="row"><button class="pri" type="button" id="kapply" hidden>Apply to app</button></div>
+    </div>
+    <div id="kp2" hidden>
+      <input id="ksearch" type="search" placeholder="Search part, number or company" aria-label="Search parts to edit" autocomplete="off">
+      <div class="chips" id="kfilt" role="group" aria-label="Stock filter"></div>
+      <p class="fine" id="kcount"></p>
+      <div id="klist"></div>
+    </div>
+    <div id="kp3" hidden>
+      <p class="fine">Mechanics who signed up appear here. Approve a mechanic to give trade prices. Revoke to go back to customer prices.</p>
+      <div id="mlist"></div>
+    </div>
+    <p class="fine" id="kmsg" role="status"></p>
+    <div class="row"><button class="ghost" type="button" id="kclose">Close</button></div>
+  </div>
+  <div class="sheet" id="lview" role="dialog" aria-modal="true" aria-labelledby="ltitle" hidden>
+    <h2 id="ltitle">Orders</h2>
+    <div class="chips" id="ltabs" role="group" aria-label="Orders view"></div>
+    <div id="llist"></div>
+    <p class="fine" id="lnote"></p>
+    <div class="row"><button class="ghost" type="button" id="lclose">Close</button></div>
+  </div>
+  <div class="sheet" id="aview" role="dialog" aria-modal="true" aria-labelledby="atitle" hidden>
+    <h2 id="atitle">Your account</h2>
+    <dl class="kv"><dt>Name</dt><dd id="an"></dd><dt>Mobile</dt><dd id="ap"></dd><dt>Role</dt><dd id="ar"></dd><dt>Your discount</dt><dd id="ad"></dd><dt>Status</dt><dd id="as"></dd></dl>
+    <div class="row"><button class="ghost" type="button" id="aclose">Close</button><button class="pri" type="button" id="aout">Sign out</button></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const CFG=window.TS_CONFIG||{};
+const SHOP_WA=String(CFG.SHOP_WA||"9100216047");
+const BRANDS=["All","Hero","Bajaj","Honda","TVS","Aftermarket"];
+const st={q:"",b:"All",stock:false,v:"",mk:"",uni:true};
+const VEH={"Hero":["Hero Splendor","Hero Splendor Plus","Hero Splendor Plus Xtec","Hero Splendor Pro","Hero Splendor iSmart","Hero Splendor NXG","Hero Super Splendor","Hero Super Splendor Xtec","Hero Passion","Hero Passion Plus","Hero Passion Pro","Hero Passion Xpro","Hero HF Deluxe","Hero HF100","Hero HF Dawn","Hero CD Deluxe","Hero CD100","Hero CD100 SS","Hero Glamour","Hero Glamour FI","Hero Glamour Xtec","Hero Achiever","Hero Ambition","Hero Hunk","Hero Impulse","Hero CBZ","Hero CBZ Xtreme","Hero Karizma","Hero Karizma ZMR","Hero Karizma XMR 210","Hero Xtreme","Hero Xtreme 125R","Hero Xtreme 160R","Hero Xtreme 160R 4V","Hero Xtreme 200S","Hero Xtreme 200S 4V","Hero Xpulse 200","Hero Xpulse 200 4V","Hero Xpulse 210","Hero Mavrick 440","Hero Maestro","Hero Maestro Edge 110","Hero Maestro Edge 125","Hero Pleasure","Hero Pleasure Plus","Hero Pleasure Plus Xtec","Hero Destini 125","Hero Destini Prime","Hero Zoom","Hero Xoom 110","Hero Xoom 125","Hero Duet","Hero Joy","Hero Sleek","Hero Vida V1","Hero Vida V2","Hero Honda (HH)"],"Honda":["Honda Activa","Honda Activa 3G","Honda Activa 4G","Honda Activa 5G","Honda Activa 6G","Honda Activa 110","Honda Activa 125","Honda Activa e","Honda Dio","Honda Dio 125","Honda Aviator","Honda Grazia","Honda Shine","Honda Shine 100","Honda Shine 125","Honda CB Shine","Honda SP 125","Honda SP 160","Honda Unicorn","Honda Unicorn 160","Honda CB Unicorn","Honda Livo","Honda Dream Yuga","Honda Dream Neo","Honda CD110 Dream","Honda Eterno","Honda Navi","Honda Cliq","Honda Stunner","Honda CB Trigger","Honda CB Twister","Honda CB Hornet 160R","Honda Hornet 2.0","Honda X-Blade","Honda CB200X","Honda CB300F","Honda CB300R","Honda CB350","Honda H'ness CB350","Honda CB350RS","Honda CBR 150R","Honda CBR250R","Honda CBR650R","Honda CB650R","Honda NX500","Honda Africa Twin","Honda Gold Wing"],"Bajaj":["Bajaj Pulsar","Bajaj Pulsar UG3","Bajaj Pulsar UG4","Bajaj Pulsar 125","Bajaj Pulsar 135 LS","Bajaj Pulsar 150","Bajaj Pulsar 150 Neon","Bajaj Pulsar 180","Bajaj Pulsar 180F","Bajaj Pulsar 220F","Bajaj Pulsar AS150","Bajaj Pulsar AS200","Bajaj Pulsar NS125","Bajaj Pulsar NS160","Bajaj Pulsar NS200","Bajaj Pulsar RS200","Bajaj Pulsar N150","Bajaj Pulsar N160","Bajaj Pulsar N250","Bajaj Pulsar F250","Bajaj Pulsar NS400Z","Bajaj Platina 100","Bajaj Platina 110","Bajaj Platina 110 H-Gear","Bajaj CT100","Bajaj CT110","Bajaj CT110X","Bajaj CT125X","Bajaj Discover 100","Bajaj Discover 110","Bajaj Discover 125","Bajaj Discover 135","Bajaj Discover 150","Bajaj Boxer","Bajaj Avenger 150","Bajaj Avenger 180","Bajaj Avenger 220","Bajaj Avenger Street 160","Bajaj Avenger Cruise 220","Bajaj Dominar 250","Bajaj Dominar 400","Bajaj Freedom 125","Bajaj V12","Bajaj V15","Bajaj Wind 125","Bajaj Samurai","Bajaj Caliber","Bajaj Kristal","Bajaj Spirit","Bajaj 4S Champion","Bajaj Chetak"],"TVS":["TVS Jupiter","TVS Jupiter 125","TVS Jupiter Classic","TVS Jupiter ZX","TVS Wego","TVS Scooty","TVS Scooty Pep","TVS Scooty Pep Plus","TVS Scooty Streak","TVS Scooty Zest","TVS Scooty Teenz","TVS Ntorq 125","TVS Ntorq 150","TVS Apache","TVS Apache RTR 160","TVS Apache RTR 160 4V","TVS Apache RTR 180","TVS Apache RTR 200 4V","TVS Apache RR 310","TVS Apache RTR 310","TVS Raider 125","TVS Radeon","TVS Sport","TVS Star City","TVS Star City Plus","TVS Victor","TVS Phoenix","TVS Flame","TVS Centra","TVS Jive","TVS Max 100","TVS XL100","TVS XL100 Comfort","TVS XL100 i-Touch","TVS XL Heavy Duty","TVS Fiero","TVS Rockz","TVS Orbiter","TVS iQube","TVS Metro","TVS Champ","TVS Zeppelin"],"Suzuki":["Suzuki Access 125","Suzuki Burgman Street","Suzuki Burgman Street EX","Suzuki Avenis 125","Suzuki Gixxer","Suzuki Gixxer SF","Suzuki Gixxer 250","Suzuki Gixxer SF 250","Suzuki V-Strom SX","Suzuki Hayabusa","Suzuki GSX-S750","Suzuki Intruder 150","Suzuki Hayate","Suzuki Slingshot","Suzuki Samurai","Suzuki Zeus","Suzuki Max 100","Suzuki Fiero","Suzuki Heat","Suzuki Lets","Suzuki e-Access","Suzuki"],"KTM":["KTM 125 Duke","KTM 200 Duke","KTM 250 Duke","KTM 390 Duke","KTM 790 Duke","KTM 890 Duke","KTM 990 Duke","KTM RC 125","KTM RC 200","KTM RC 390","KTM 250 Adventure","KTM 390 Adventure","KTM 390 Adventure X","KTM 890 Adventure","KTM 1290 Super Duke R","KTM 1290 Super Adventure"],"Yamaha":["Yamaha RX100","Yamaha RX135","Yamaha RX-G","Yamaha RXZ","Yamaha Crux","Yamaha Libero","Yamaha Enticer","Yamaha SS125","Yamaha YBR 110","Yamaha YBR 125","Yamaha YBX","Yamaha Gladiator","Yamaha Fazer","Yamaha Fazer 25","Yamaha FZ","Yamaha FZ-S","Yamaha FZ-S V2","Yamaha FZ-S V3","Yamaha FZ-S Fi V4","Yamaha FZ 25","Yamaha FZS 25","Yamaha FZ-X","Yamaha R15 V1","Yamaha R15 V2","Yamaha R15 V3","Yamaha R15 V4","Yamaha R15S","Yamaha R15M","Yamaha R3","Yamaha MT-15","Yamaha MT-15 V2","Yamaha MT-03","Yamaha XSR155","Yamaha Saluto","Yamaha Saluto RX","Yamaha Alpha","Yamaha Ray","Yamaha Ray ZR","Yamaha Ray ZR 125","Yamaha Fascino 113","Yamaha Fascino 125","Yamaha Aerox 155","Yamaha SZ-RR","Yamaha SZ-S"]};
+const MAKES=Object.keys(VEH);
+const makeOf=v=>/^Hero Honda/.test(v)?"Hero":v.split(" ")[0];
+const norm=s=>s.toLowerCase().replace(/\s+/g," ").trim();
+const CANON=(()=>{const m={};MAKES.forEach(k=>VEH[k].forEach(v=>{m[norm(v)]=v}));
+  return s=>{const n=norm(s);if(m[n])return m[n];const c=MAKES.map(k=>m[norm(k+" "+n)]).filter(Boolean);return c.length===1?c[0]:s.trim()}})();
+let VBY={},CNT={};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+try{const x=JSON.parse(lsGet("ts_veh")||"null");if(x){st.mk=x.mk||"";st.v=x.v||""}}catch(e){}
+const saveVeh=()=>lsSet("ts_veh",JSON.stringify({mk:st.mk,v:st.v}));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const brandOf=co=>{const c=co.toLowerCase();for(const b of ["hero","bajaj","honda","tvs"])if(c.startsWith(b))return b[0].toUpperCase()+b.slice(1).replace("tvs","TVS");return "Aftermarket"};
+const RATE={Customer:3,Mechanic:10,MechanicHonda:8};
+const fmt=n=>"₹"+Number(n).toLocaleString("en-IN",{minimumFractionDigits:Number.isInteger(+n)?0:2,maximumFractionDigits:2});
+const when=ts=>{try{return new Date(ts).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}catch(e){return ""}};
+
+/* ---- supabase ---- */
+let sb=null;
+try{if(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase)sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
+$("cfgwarn").hidden=!!sb;
+
+let DATA=[];                 // [pn,name,company,mrp,qty,vehicles[],lv]
+let user=null;               // {id,name,phone,role:"Customer"|"Mechanic",approved,admin}
+let stats={n:0,sum:0};
+let resume="",lastBulk=false,lastReg=false;
+const ADMIN=()=>!!(user&&user.admin);
+const isTrade=()=>!!(user&&user.role==="Mechanic"&&user.approved);
+const isRegular=()=>isTrade()&&(stats.n>=4||stats.sum>=15000);
+const cart=new Map();
+const cartMrp=()=>{let s=0;cart.forEach((q,i)=>{s+=DATA[i][3]*q});return s};
+const cartQty=()=>{let s=0;cart.forEach(q=>{s+=q});return s};
+const isBulk=()=>cartMrp()>=10000||cartQty()>=20;
+function pct(d){
+  if(!user)return 0;
+  const lv=d[6]===undefined?4:d[6];
+  const t=!isTrade()?1:2+(isRegular()?1:0)+(isRegular()&&isBulk()?1:0);
+  const e=Math.min(t,lv);if(!e)return 0;
+  const h=brandOf(d[2])==="Honda",base=h?RATE.MechanicHonda:RATE.Mechanic;
+  return [0,RATE.Customer,base,base+2,base+2+(h?1:2)][e];
+}
+const unit=d=>{const p=pct(d);return p?Math.round(d[3]*(100-p))/100:d[3]};
+const keyOf=d=>d[0]+"|"+d[3];
+
+/* ---- parts ---- */
+const rowToPart=r=>[r.pn,r.name,r.company||"",+r.mrp,+r.qty,r.vehicles||[],r.lv==null?0:+r.lv];
+async function fetchParts(){
+  let all=[],from=0;
+  for(;;){
+    const {data,error}=await sb.from("parts").select("pn,name,company,mrp,qty,vehicles,lv").order("name").range(from,from+999);
+    if(error)throw error;
+    all=all.concat(data||[]);if(!data||data.length<1000)break;from+=1000;
+  }
+  return all.map(rowToPart);
+}
+async function loadParts(){
+  if(!sb)return false;
+  try{
+    const arr=await fetchParts();
+    $("neterr").hidden=true;
+    lsSet("ts_parts",JSON.stringify(arr));
+    applyData(arr);return true;
+  }catch(e){$("neterr").hidden=false;return false}
+}
+function applyData(arr){
+  const old=[...cart.entries()].map(([i,q])=>[keyOf(DATA[i]),q]);
+  DATA=arr;cart.clear();
+  old.forEach(([k,q])=>{const j=DATA.findIndex(d=>keyOf(d)===k);if(j>=0&&DATA[j][4]>0)cart.set(j,Math.min(q,DATA[j][4]))});
+  vehs();render();
+  if(!$("cview").hidden)buildCart();
+  if(!$("kview").hidden&&kTab==="edit")renderKedit();
+}
+
+/* ---- list ---- */
+function ctrl(i,d){
+  const q=cart.get(i)||0;
+  if(d[4]<=0)return `<button class="add" type="button" disabled>Unavailable</button>`;
+  if(!q)return `<button class="add" type="button" data-a="add" data-i="${i}">Add</button>`;
+  return `<span class="step"><button type="button" data-a="dec" data-i="${i}" aria-label="Remove one">&minus;</button><span aria-live="polite">${q}</span><button type="button" data-a="inc" data-i="${i}" aria-label="Add one"${q>=d[4]?" disabled":""}>+</button></span>`;
+}
+function totals(){
+  let n=0,sub=0;
+  cart.forEach((q,i)=>{n+=q;sub+=Math.round(unit(DATA[i])*q*100)/100});
+  sub=Math.round(sub*100)/100;const total=Math.round(sub);
+  return{n,sub,total,ro:Math.round((total-sub)*100)/100};
+}
+function refreshBar(){
+  const t=totals();
+  $("bar").hidden=t.n===0;document.body.classList.toggle("hascart",t.n>0);
+  $("bn").textContent=t.n+(t.n===1?" item":" items");$("bt").textContent=fmt(t.total);
+}
+function tierNote(){
+  if(!user||user.role!=="Mechanic")return "";
+  if(!user.approved)return "Your mechanic account is waiting for shop approval. Customer prices apply until then.";
+  const reg=isRegular(),bulk=isBulk();
+  if(reg&&bulk)return "Regular and bulk order prices applied.";
+  if(reg){const need=Math.max(0,10000-cartMrp()),qn=Math.max(0,20-cartQty());return "Regular prices applied. Bulk prices start at "+fmt(10000)+" MRP value ("+fmt(need)+" more) or 20 items ("+qn+" more).";}
+  return "Normal mechanic prices. Order regularly (4 accepted orders or "+fmt(15000)+" in 30 days) for regular prices. Last 30 days: "+stats.n+(stats.n===1?" order, ":" orders, ")+fmt(stats.sum)+".";
+}
+function buildCart(){
+  if(!cart.size){closeSheet();return}
+  $("cl").innerHTML=[...cart.entries()].map(([i,q])=>{const d=DATA[i],u=unit(d);
+    return `<li><div><div class="n">${esc(d[1])}</div><div class="m">${esc(d[0])} &middot; ${fmt(u)} each</div></div><div class="t">${fmt(Math.round(u*q*100)/100)}</div><div class="cc" data-c="${i}">${ctrl(i,d)}</div></li>`}).join("");
+  const t=totals();
+  $("cnote").textContent=tierNote();
+  $("ct").innerHTML=`<span>Items</span><span>${fmt(t.sub)}</span>`+(t.ro?`<span>Round off</span><span>${t.ro>0?"+":"&minus;"}${fmt(Math.abs(t.ro))}</span>`:"")+`<span class="g">Total</span><span class="g">${fmt(t.total)}</span>`;
+}
+function openCart(){
+  if(!cart.size)return;
+  if(!$("caddr").value)$("caddr").value=lsGet("ts_addr")||"";
+  $("cerr").textContent="";buildCart();openSheet("cview");
+}
+const waNum=()=>{const n=SHOP_WA.replace(/\D/g,"");return n.length===10?"91"+n:n};
+function stock(q){return q<=0?["Out of stock","out"]:q<=2?["Few left","few"]:["In stock","ok"]}
+function priceHTML(d){
+  const p=pct(d);
+  if(!p)return `<div class="mrp">${fmt(d[3])}</div>`+(user&&d[6]===0?`<div class="fixed">Fixed price</div>`:"");
+  const net=Math.round(d[3]*(100-p))/100;
+  return `<div class="was">${fmt(d[3])}</div><div class="mrp">${fmt(net)}</div><div class="save">${p}% off</div>`;
+}
+function render(){
+  const toks=st.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows=DATA.map((d,i)=>[d,i]).filter(([d])=>{
+    if(st.b!=="All"&&brandOf(d[2])!==st.b)return false;
+    if(st.stock&&d[4]<=0)return false;
+    if(st.mk||st.v){const vs=d[5]||[];
+      if(!vs.length){if(!st.uni)return false}
+      else if(st.v?!vs.includes(st.v):!vs.some(x=>makeOf(x)===st.mk))return false}
+    const hay=(d[0]+" "+d[1]+" "+d[2]+" "+(d[5]||[]).join(" ")).toLowerCase();
+    return toks.every(t=>hay.includes(t));
+  });
+  if(st.mk||st.v)rows.sort((a,b)=>(!(a[0][5]||[]).length)-(!(b[0][5]||[]).length));
+  $("list").innerHTML=rows.map(([d,i])=>{const s=stock(d[4]);return `<li><div class="l"><div class="name">${esc(d[1])}</div><div class="pn">${esc(d[0])}</div><div class="co">${esc(d[2])}</div>${d[5]&&d[5].length?`<div class="fits"><span>Fits</span> ${esc(d[5].join(", "))}</div>`:((st.mk||st.v)?`<div class="fits"><span>Vehicle not listed</span></div>`:"")}</div><div class="r">${priceHTML(d)}<span class="pill ${s[1]}">${s[0]}</span><div class="cc" data-c="${i}">${ctrl(i,d)}</div></div></li>`}).join("");
+  $("empty").hidden=rows.length>0;
+  $("shown").textContent=rows.length+" of "+DATA.length+" shown";
+  refreshBar();
+}
+function vehs(){
+  const by={};MAKES.forEach(k=>{by[k]=new Set(VEH[k])});
+  CNT={};
+  DATA.forEach(d=>(d[5]||[]).forEach(v=>{const m=makeOf(v);(by[m]=by[m]||new Set()).add(v);CNT[v]=(CNT[v]||0)+1}));
+  VBY=by;
+  const order=MAKES.concat(Object.keys(by).filter(k=>!MAKES.includes(k)).sort());
+  $("mk").innerHTML=`<option value="">All makes</option>`+order.map(m=>`<option>${esc(m)}</option>`).join("");
+  if(!by[st.mk]){st.mk="";st.v=""}
+  $("mk").value=st.mk;modelOpts();
+}
+function modelOpts(){
+  const ms=st.mk&&VBY[st.mk]?[...VBY[st.mk]].sort():[];
+  ms.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  $("md").innerHTML=`<option value="">${st.mk?"All models":"Choose make first"}</option>`+ms.map(m=>`<option value="${esc(m)}">${esc(m===st.mk?"Any "+m+" (model not specified)":m)}${CNT[m]?" ("+CNT[m]+")":""}</option>`).join("");
+  if(!ms.includes(st.v))st.v="";
+  $("md").value=st.v;$("md").disabled=!st.mk;$("unilab").hidden=!st.mk;
+}
+$("mk").addEventListener("change",e=>{st.mk=e.target.value;st.v="";modelOpts();saveVeh();render()});
+$("md").addEventListener("change",e=>{st.v=e.target.value;saveVeh();render()});
+$("uni").addEventListener("change",e=>{st.uni=e.target.checked;render()});
+function chips(){$("chips").innerHTML=BRANDS.map(b=>`<button type="button" class="chip" aria-pressed="${b===st.b}" data-b="${b}">${b}</button>`).join("")}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-b]");if(!b)return;st.b=b.dataset.b;chips();render()});
+$("q").addEventListener("input",e=>{st.q=e.target.value;render()});
+$("stock").addEventListener("change",e=>{st.stock=e.target.checked;render()});
+$("retry").addEventListener("click",loadParts);
+
+/* ---- sheets ---- */
+let amode="in";
+function paintUser(){
+  const w=$("who");w.textContent=user?user.name.split(" ")[0]+" · "+user.role:"Sign in";w.classList.toggle("on",!!user);
+  $("hint").hidden=!!user;$("ordb").hidden=!user;$("shopb").hidden=!ADMIN();
+}
+function paintAuth(){
+  $("atabs").innerHTML=[["in","Sign in"],["up","Create account"]].map(([k,l])=>`<button type="button" class="chip" data-m="${k}" aria-pressed="${amode===k}">${l}</button>`).join("");
+  $("stitle").textContent=amode==="in"?"Sign in":"Create account";
+  $("nmrow").hidden=$("rolefs").hidden=amode==="in";
+  $("spin").autocomplete=amode==="in"?"current-password":"new-password";
+  $("ssub").textContent=amode==="in"?"Sign in":"Create account";
+}
+$("atabs").addEventListener("click",e=>{const b=e.target.closest("[data-m]");if(!b)return;amode=b.dataset.m;$("serr").textContent="";paintAuth()});
+function openSheet(id){
+  $("scrim").hidden=false;
+  ["sform","aview","cview","oview","lview","kview"].forEach(x=>{$(x).hidden=x!==id});
+  if(id==="sform"){$("serr").textContent="";paintAuth();setTimeout(()=>$(amode==="up"?"sname":"sphone").focus(),0)}
+  else if(id==="aview"){
+    const reg=isRegular(),x=reg?2:0;
+    $("ad").textContent=!isTrade()?RATE.Customer+"% on MRP":(RATE.Mechanic+x)+"% on MRP (Honda "+(RATE.MechanicHonda+x)+"%)"+(reg?", bulk orders +2% (Honda +1%)":"");
+    $("as").textContent=user.admin?"Shop owner":user.role==="Customer"?"Customer":!user.approved?"Mechanic: waiting for shop approval":reg?"Regular mechanic":"Mechanic: "+stats.n+(stats.n===1?" order, ":" orders, ")+fmt(stats.sum)+" in 30 days (regular at 4 orders or "+fmt(15000)+")";
+    $("an").textContent=user.name;$("ap").textContent=user.phone;$("ar").textContent=user.role;
+  }
+}
+function closeSheet(){$("scrim").hidden=true;$("who").focus()}
+$("scrim").addEventListener("click",e=>{if(e.target.id==="scrim")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("scrim").hidden)closeSheet()});
+$("hintgo").addEventListener("click",()=>openSheet("sform"));
+$("who").addEventListener("click",()=>openSheet(user?"aview":"sform"));
+$("scancel").addEventListener("click",closeSheet);$("aclose").addEventListener("click",closeSheet);
+["sname","sphone","spin"].forEach(i=>$(i).addEventListener("input",()=>{$("serr").textContent=""}));
+
+/* ---- auth ---- */
+const emailOf=p=>p+"@users.truespare.app";
+const passOf=p=>"ts"+p;
+async function loadSession(){
+  if(!sb)return;
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){user=null;afterAuth();return}
+    const {data:p,error}=await sb.from("profiles").select("id,name,phone,role,approved,is_admin").eq("id",session.user.id).single();
+    if(error||!p){user=null;afterAuth();return}
+    user={id:p.id,name:p.name,phone:p.phone,role:p.role==="mechanic"?"Mechanic":"Customer",approved:!!p.approved,admin:!!p.is_admin};
+    await Promise.all([loadStats(),loadOrders()]);
+    afterAuth();
+  }catch(e){afterAuth()}
+}
+function afterAuth(){paintUser();render();renderOrders();startPoll()}
+async function loadStats(){
+  try{const {data}=await sb.rpc("my_stats");if(data)stats={n:+data.n||0,sum:+data.sum||0}}catch(e){}
+}
+$("sform").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!sb){$("serr").textContent="App is not connected to Supabase yet (config.js).";return}
+  const name=$("sname").value.trim().replace(/\s+/g," "),phone=$("sphone").value.replace(/\D/g,""),pin=$("spin").value.trim();
+  const role=document.querySelector('input[name="role"]:checked').value;
+  if(amode==="up"&&name.length<2){$("serr").textContent="Enter your name.";$("sname").focus();return}
+  if(!/^[6-9]\d{9}$/.test(phone)){$("serr").textContent="Enter a valid 10-digit mobile number.";$("sphone").focus();return}
+  if(!/^\d{6}$/.test(pin)){$("serr").textContent="PIN must be exactly 6 digits.";$("spin").focus();return}
+  const btn=$("ssub");btn.disabled=true;$("serr").textContent="";
+  try{
+    let r;
+    if(amode==="up"){
+      r=await sb.auth.signUp({email:emailOf(phone),password:passOf(pin),options:{data:{name,phone,role:role.toLowerCase()}}});
+      if(!r.error&&!r.data.session){$("serr").textContent="Sign-up needs 'Confirm email' switched off in Supabase (see README).";btn.disabled=false;return}
+    }else r=await sb.auth.signInWithPassword({email:emailOf(phone),password:passOf(pin)});
+    if(r.error){
+      const m=String(r.error.message||"");
+      $("serr").textContent=/already registered/i.test(m)?"This number already has an account. Use Sign in.":/invalid login/i.test(m)?"Wrong number or PIN. New here? Choose Create account.":m;
+      btn.disabled=false;return;
+    }
+    $("spin").value="";btn.disabled=false;
+    await loadSession();
+    if(resume==="cart"){resume="";openCart()}else closeSheet();
+  }catch(err){$("serr").textContent="Could not reach the server. Check your internet and try again.";btn.disabled=false}
+});
+$("aout").addEventListener("click",async()=>{
+  try{await sb.auth.signOut()}catch(e){}
+  user=null;amode="in";stats={n:0,sum:0};myOrders=[];allOrders=[];stopPoll();paintUser();render();renderOrders();closeSheet();
+});
+
+/* ---- cart actions ---- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const i=+b.dataset.i,d=DATA[i];if(!d)return;
+  const q=cart.get(i)||0,a=b.dataset.a;
+  if(a==="add")cart.set(i,1);
+  else if(a==="inc")cart.set(i,Math.min(q+1,d[4]));
+  else if(a==="dec"){q<=1?cart.delete(i):cart.set(i,q-1)}
+  document.querySelectorAll('[data-c="'+i+'"]').forEach(c=>{c.innerHTML=ctrl(i,d)});
+  refreshBar();
+  const bk=isBulk();if(bk!==lastBulk){lastBulk=bk;render()}
+  if(!$("cview").hidden){$("cerr").textContent="";buildCart()}
+  const c=document.querySelector('[data-c="'+i+'"]'),nb=c&&(c.querySelector('[data-a="inc"]:not([disabled])')||c.querySelector("button:not([disabled])"));
+  if(nb)nb.focus();
+});
+$("bview").addEventListener("click",openCart);
+$("cclose").addEventListener("click",closeSheet);
+function orderText(o){
+  const lines=(o.lines||[]).map((l,k)=>(k+1)+". "+l.name+" ("+l.pn+") - "+fmt(l.unit)+" x "+l.qty+" = "+fmt(Math.round(l.unit*l.qty*100)/100)).join("\n");
+  return "*TrueSpare order* "+o.id+"\nName: "+o.name+" ("+o.role+")\nMobile: "+o.phone+"\nAddress: "+o.address+"\n\n"+lines+"\n\nTotal: "+fmt(o.total)+"\nPayment: "+o.pay;
+}
+$("cgo").addEventListener("click",async()=>{
+  if(!user){resume="cart";openSheet("sform");return}
+  const addr=$("caddr").value.trim().replace(/\s+/g," ");
+  if(addr.length<8){$("cerr").textContent="Enter the delivery address.";$("caddr").focus();return}
+  const pay=document.querySelector('input[name="pay"]:checked').value;
+  const items=[...cart.entries()].map(([i,q])=>({pn:DATA[i][0],mrp:DATA[i][3],qty:q}));
+  const b=$("cgo");b.disabled=true;$("cerr").textContent="";
+  try{
+    const {data,error}=await sb.rpc("place_order",{p_address:addr,p_pay:pay,p_items:items});
+    if(error){
+      $("cerr").textContent=error.message||"Could not place the order. Try again.";
+      await loadParts();b.disabled=false;return;
+    }
+    lsSet("ts_addr",addr);
+    const o=data;
+    $("otext").value=orderText(o);$("oid").textContent="Order "+o.id+" · total "+fmt(o.total);
+    $("owa").href="https://wa.me/"+waNum()+"?text="+encodeURIComponent(orderText(o));
+    $("omsg").textContent="Track it any time under Orders. You can also tell the shop on WhatsApp.";
+    cart.clear();lastBulk=false;
+    openSheet("oview");
+    loadParts();loadOrders().then(renderOrders);
+  }catch(err){$("cerr").textContent="Could not reach the server. Your cart is kept. Try again."}
+  b.disabled=false;
+});
+$("ocopy").addEventListener("click",()=>{
+  const ta=$("otext");
+  const sel=()=>{ta.focus();ta.select();$("omsg").textContent="Text selected. Press copy on your keyboard."};
+  try{navigator.clipboard.writeText(ta.value).then(()=>{$("omsg").textContent="Copied."},sel)}catch(err){sel()}
+});
+$("odone").addEventListener("click",closeSheet);
+
+/* ---- orders ---- */
+let myOrders=[],allOrders=[],tab="mine",filt="active",pollT=null;
+const FLOW=["Placed","Accepted","Packed","Out for delivery","Delivered"];
+const NEXT={"Placed":"Accept order","Accepted":"Mark packed","Packed":"Out for delivery","Out for delivery":"Mark delivered"};
+const one=x=>Array.isArray(x)?x[0]:x;
+function normOrder(r){
+  const s=one(r.order_status);
+  return{id:r.id,uid:r.user_id,name:r.name,phone:r.phone,role:r.role,address:r.address,pay:r.pay,total:+r.total,ts:r.created_at,status:(s&&s.status)||"Placed",
+    lines:(r.order_items||[]).map(l=>({pn:l.pn,name:l.name,qty:l.qty,unit:+l.unit}))};
+}
+async function loadOrders(){
+  if(!sb||!user)return;
+  try{
+    const {data,error}=await sb.from("orders").select("*, order_items(*), order_status(*)").order("created_at",{ascending:false}).limit(200);
+    if(error)return;
+    const all=(data||[]).map(normOrder);
+    myOrders=all.filter(o=>o.uid===user.id);
+    allOrders=user.admin?all:[];
+  }catch(e){}
+}
+function startPoll(){
+  stopPoll();if(!user||!sb)return;
+  pollT=setInterval(async()=>{
+    if(document.hidden)return;
+    const was=isTrade(),wasReg=isRegular();
+    await Promise.all([loadOrders(),loadStats(),refreshProfile()]);
+    renderOrders();
+    if(was!==isTrade()||wasReg!==isRegular()){paintUser();render()}
+    if(user.admin)loadParts();
+  },20000);
+}
+function stopPoll(){if(pollT){clearInterval(pollT);pollT=null}}
+async function refreshProfile(){
+  try{const {data}=await sb.from("profiles").select("approved,name,role,is_admin").eq("id",user.id).single();
+    if(data){user.approved=!!data.approved;user.admin=!!data.is_admin}}catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user){loadOrders().then(renderOrders);loadParts()}});
+function prog(s){
+  if(s==="Cancelled")return `<ol class="prog"><li class="x">Cancelled</li></ol>`;
+  const k=FLOW.indexOf(s);
+  return `<ol class="prog">`+FLOW.map((f,i)=>`<li class="${i<k||s==="Delivered"?"d":i===k?"c":""}">${f}</li>`).join("")+`</ol>`;
+}
+function ordCard(o,admin){
+  const s=o.status,open=s!=="Delivered"&&s!=="Cancelled";
+  const lines=o.lines.map(l=>`<li>${esc(l.name)} (${esc(l.pn)}) &times; ${esc(l.qty)}</li>`).join("");
+  const who=admin?`<div class="ordm">${esc(o.name)} (${esc(o.role)}) &middot; ${esc(o.phone)}<br>${esc(o.address)}</div>`:"";
+  const acts=admin&&open?`<div class="acts"><button class="nx" type="button" data-id="${esc(o.id)}" data-to="${esc(FLOW[FLOW.indexOf(s)+1])}">${NEXT[s]}</button><button class="cx" type="button" data-id="${esc(o.id)}" data-to="Cancelled">Cancel</button></div>`:"";
+  return `<div class="ordc"><div class="ordh"><span>${esc(o.id)}</span><span>${fmt(o.total)}</span></div><div class="ordm">${when(o.ts)} &middot; ${esc(o.pay)}</div>${who}<ul class="ordl">${lines}</ul>${prog(s)}${acts}</div>`;
+}
+function renderOrders(){
+  badge();
+  const rg=isRegular();if(rg!==lastReg){lastReg=rg;render()}
+  if($("lview").hidden)return;
+  const A=ADMIN();
+  $("ltabs").innerHTML=(A?[["mine","My orders"],["shop","Shop orders"]]:[["mine","My orders"]]).map(([k,l])=>`<button type="button" class="chip" data-tab="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")+(A&&tab==="shop"?[["active","Active"],["all","All"]].map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filt===k}">${l}</button>`).join(""):"");
+  let rows=tab==="shop"?allOrders.slice():myOrders.slice();
+  if(tab==="shop"&&filt==="active")rows=rows.filter(o=>o.status!=="Delivered"&&o.status!=="Cancelled");
+  rows.sort((a,b)=>String(b.ts).localeCompare(String(a.ts)));
+  $("llist").innerHTML=rows.length?rows.map(o=>ordCard(o,tab==="shop")).join(""):`<div class="empty">${tab==="shop"?"No orders to show.":"No orders yet. Orders you place appear here."}</div>`;
+}
+function badge(){
+  const b=$("obadge");
+  const n=ADMIN()?allOrders.filter(o=>o.status==="Placed").length:0;
+  b.hidden=n===0;b.textContent=n;
+}
+$("ordb").addEventListener("click",async()=>{
+  $("lnote").textContent="";tab=ADMIN()&&allOrders.some(o=>o.status==="Placed")?"shop":"mine";openSheet("lview");renderOrders();
+  await loadOrders();renderOrders();
+});
+$("lclose").addEventListener("click",closeSheet);
+$("ltabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.tab)tab=b.dataset.tab;if(b.dataset.f)filt=b.dataset.f;renderOrders()});
+$("llist").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-to]");if(!b||!ADMIN())return;
+  b.disabled=true;$("lnote").textContent="";
+  const {error}=await sb.rpc("set_order_status",{p_id:b.dataset.id,p_status:b.dataset.to});
+  if(error){$("lnote").textContent=error.message||"Could not update the status. Try again.";b.disabled=false}
+  await loadOrders();renderOrders();
+  if(!error)loadParts();
+});
+
+/* ---- shop panel (owner) ---- */
+let kTab="stock",kFilt="all",PENDING=null;
+function parseCSV(t){
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(cur);cur=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(cur);cur="";if(row.some(x=>x.trim()))rows.push(row);row=[]}
+    else cur+=c}
+  row.push(cur);if(row.some(x=>x.trim()))rows.push(row);return rows;
+}
+function lvOf(sd,co){
+  const h=/^honda/i.test(co.trim()),base=h?RATE.MechanicHonda:RATE.Mechanic,tiers=[RATE.Customer,base,base+2,base+2+(h?1:2)];
+  let lv=0;for(let i=0;i<4;i++){if(sd>=tiers[i]/100+0.01-1e-9)lv=i+1;else break}return lv;
+}
+function rowsToParts(rows){
+  const hi=rows.findIndex((r,i)=>i<20&&r.some(c=>/^part (number|no)/i.test(String(c==null?"":c).trim())));
+  if(hi<0)return{err:"Could not find a Part Number heading in the first rows."};
+  const h=rows[hi].map(c=>String(c==null?"":c).trim().toLowerCase()),ci=f=>h.findIndex(f);
+  const iP=ci(x=>/^part (number|no)/.test(x)),iN=ci(x=>x==="part name"||x==="name"),iC=ci(x=>x==="company"||x==="brand"),iM=ci(x=>x==="mrp"),iS=ci(x=>x.startsWith("supplier disc")),iQ=ci(x=>x==="stock qty"||x==="qty"||x==="stock"),iV=ci(x=>x.startsWith("compatible"));
+  if(iP<0||iN<0||iM<0||iQ<0)return{err:"Needed columns: Part Number, Part Name, MRP, Stock Qty. Company, Supplier Disc % and Compatible Vehicles are used when present."};
+  const old=new Map(DATA.map(d=>[keyOf(d),d])),map=new Map();
+  const s=v=>String(v==null?"":v).replace(/\s+/g," ").trim();
+  const num=v=>{const n=parseFloat(s(v).replace(/[₹,%\s]/g,""));return isNaN(n)?0:n};
+  for(const r of rows.slice(hi+1)){
+    const pn=s(r[iP]),nm=s(r[iN]);if(!pn||!nm)continue;
+    const co=iC>=0?s(r[iC]):"",mrp=Math.round(num(r[iM])*100)/100,qty=Math.max(0,Math.round(num(r[iQ])));
+    const k=pn+"|"+mrp,prev=old.get(k);
+    let veh=iV>=0?s(r[iV]).split(/[,;|\/]/).map(x=>x.trim()).filter(Boolean).map(x=>CANON(x)):[];
+    if(!veh.length&&prev)veh=prev[5]||[];
+    let lv;
+    if(iS>=0){const raw=s(r[iS]);let sd=num(raw);if(/%/.test(raw)||sd>1)sd/=100;lv=lvOf(sd,co)}
+    else lv=prev?(prev[6]===undefined?4:prev[6]):0;
+    if(map.has(k)){const e=map.get(k);e[4]+=qty;e[6]=Math.min(e[6],lv)}else map.set(k,[pn,nm,co,mrp,qty,veh,lv]);
+  }
+  if(!map.size)return{err:"No part rows found under the heading row."};
+  const parts=[...map.values()].sort((a,b)=>a[1].toLowerCase().localeCompare(b[1].toLowerCase())||a[0].toLowerCase().localeCompare(b[0].toLowerCase()));
+  return{parts,hasSd:iS>=0};
+}
+function diffText(parts){
+  const o=new Map(DATA.map(d=>[keyOf(d),d])),n=new Map(parts.map(d=>[keyOf(d),d]));
+  let add=0,rem=0,chg=0;
+  n.forEach((d,k)=>{const p=o.get(k);if(!p)add++;else if(p[4]!==d[4])chg++});
+  o.forEach((d,k)=>{if(!n.has(k))rem++});
+  return parts.length+" parts in the file: "+add+" new, "+rem+" no longer listed, "+chg+" with changed stock.";
+}
+function renderK(){
+  $("ktabs").innerHTML=[["stock","Update stock"],["edit","Edit parts"],["mech","Mechanics"]].map(([k,l])=>`<button type="button" class="chip" data-kt="${k}" aria-pressed="${kTab===k}">${l}</button>`).join("");
+  $("kp1").hidden=kTab!=="stock";$("kp2").hidden=kTab!=="edit";$("kp3").hidden=kTab!=="mech";
+  if(kTab==="edit"){
+    $("kfilt").innerHTML=[["all","All"],["low","Low (1-2)"],["out","Out of stock"]].map(([k,l])=>`<button type="button" class="chip" data-kf="${k}" aria-pressed="${kFilt===k}">${l}</button>`).join("");
+    renderKedit();
+  }
+  if(kTab==="mech")loadMechs();
+}
+function renderKedit(){
+  if(document.activeElement&&$("klist").contains(document.activeElement))return;
+  const toks=$("ksearch").value.toLowerCase().split(/\s+/).filter(Boolean);
+  let rows=DATA.map((d,i)=>[d,i]).filter(([d])=>{
+    if(kFilt==="low"&&!(d[4]>=1&&d[4]<=2))return false;
+    if(kFilt==="out"&&d[4]>0)return false;
+    const hay=(d[0]+" "+d[1]+" "+d[2]).toLowerCase();return toks.every(x=>hay.includes(x));
+  });
+  const total=rows.length;rows=rows.slice(0,30);
+  $("klist").innerHTML=rows.map(([d,i])=>`<div class="kr" data-i="${i}"><div class="kn">${esc(d[1])}<small>${esc(d[0])} &middot; ${esc(d[2])}</small></div><div class="kin"><label>MRP<input type="number" inputmode="decimal" step="0.01" min="0" class="km" value="${d[3]}" data-o="${d[3]}"></label><label>Qty<input type="number" inputmode="numeric" step="1" min="0" class="kq" value="${d[4]}" data-o="${d[4]}"></label><button type="button" class="pri ksv" disabled>Save</button></div></div>`).join("")||`<div class="empty">No parts match.</div>`;
+  $("kcount").textContent=total>30?"Showing 30 of "+total+". Search to narrow down.":total+(total===1?" part":" parts");
+}
+async function loadMechs(){
+  $("mlist").innerHTML=`<div class="empty">Loading...</div>`;
+  const {data,error}=await sb.from("profiles").select("id,name,phone,approved").eq("role","mechanic").order("name");
+  if(error){$("mlist").innerHTML=`<div class="empty">Could not load mechanics.</div>`;return}
+  $("mlist").innerHTML=(data||[]).map(m=>`<div class="kr"><div class="kn">${esc(m.name)}<small>${esc(m.phone)} &middot; ${m.approved?"Approved":"Waiting for approval"}</small></div><div class="acts"><button type="button" class="${m.approved?"cx":"nx"}" data-mid="${esc(m.id)}" data-ap="${m.approved?0:1}">${m.approved?"Revoke":"Approve"}</button></div></div>`).join("")||`<div class="empty">No mechanics have signed up yet.</div>`;
+}
+$("mlist").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-mid]");if(!b)return;
+  b.disabled=true;
+  const {error}=await sb.from("profiles").update({approved:b.dataset.ap==="1"}).eq("id",b.dataset.mid);
+  $("kmsg").textContent=error?"Could not update. Try again.":"";
+  loadMechs();
+});
+$("shopb").addEventListener("click",()=>{$("kmsg").textContent="";kTab="stock";openSheet("kview");renderK()});
+$("kclose").addEventListener("click",closeSheet);
+$("ktabs").addEventListener("click",e=>{const b=e.target.closest("[data-kt]");if(!b)return;kTab=b.dataset.kt;$("kmsg").textContent="";renderK()});
+$("kfilt").addEventListener("click",e=>{const b=e.target.closest("[data-kf]");if(!b)return;kFilt=b.dataset.kf;renderK()});
+$("ksearch").addEventListener("input",renderKedit);
+$("klist").addEventListener("input",e=>{
+  const r=e.target.closest(".kr");if(!r)return;
+  const m=r.querySelector(".km"),q=r.querySelector(".kq");
+  r.querySelector(".ksv").disabled=(m.value===m.dataset.o&&q.value===q.dataset.o)||m.value===""||q.value==="";
+});
+$("klist").addEventListener("click",async e=>{
+  const b=e.target.closest(".ksv");if(!b)return;
+  const r=b.closest(".kr"),i=+r.dataset.i,d=DATA[i],mrp=Math.round(parseFloat(r.querySelector(".km").value)*100)/100,q=parseInt(r.querySelector(".kq").value,10);
+  if(!(mrp>=0)||!(q>=0)){$("kmsg").textContent="Enter a valid MRP and quantity.";return}
+  b.disabled=true;
+  const {error}=await sb.from("parts").update({mrp,qty:q}).eq("pn",d[0]).eq("mrp",d[3]);
+  if(error){$("kmsg").textContent=error.code==="23505"?"A part with this number and MRP already exists.":"Could not save. Try again.";b.disabled=false;return}
+  $("kmsg").textContent="Saved: "+d[1]+".";b.blur();
+  await loadParts();renderKedit();
+});
+$("kread").addEventListener("click",()=>{
+  const f=$("kfile").files[0],sm=$("ksum");PENDING=null;$("kapply").hidden=true;$("kmsg").textContent="";
+  if(!f){sm.hidden=false;sm.textContent="Choose the CSV file first.";return}
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const rows=parseCSV(String(rd.result).replace(/^﻿/,"")),res=rowsToParts(rows);
+    sm.hidden=false;
+    if(res.err){sm.textContent=res.err;return}
+    PENDING=res.parts;
+    sm.textContent=diffText(res.parts)+(res.hasSd?"":" There is no Supplier Disc % column, so new parts get fixed (MRP) prices until you add it.");
+    $("kapply").hidden=false;
+  };
+  rd.onerror=()=>{sm.hidden=false;sm.textContent="Could not read that file."};
+  rd.readAsText(f);
+});
+$("kapply").addEventListener("click",async()=>{
+  if(!PENDING)return;
+  $("kapply").disabled=true;
+  const payload=PENDING.map(d=>({pn:d[0],name:d[1],company:d[2],mrp:d[3],qty:d[4],vehicles:d[5],lv:d[6]}));
+  const {error}=await sb.rpc("import_parts",{p_parts:payload});
+  $("kapply").disabled=false;
+  if(!error){PENDING=null;$("kapply").hidden=true;$("ksum").textContent="Applied. Everyone sees the new stock and prices now.";$("kfile").value="";await loadParts()}
+  else $("kmsg").textContent=error.message||"Could not save to the database. Try again.";
+});
+
+/* ---- start ---- */
+try{const c=JSON.parse(lsGet("ts_parts")||"null");if(Array.isArray(c))DATA=c}catch(e){}
+paintUser();chips();vehs();render();
+if(sb){
+  loadParts();loadSession();
+  sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT"&&user){user=null;stats={n:0,sum:0};myOrders=[];allOrders=[];afterAuth()}});
+}
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+
+</body>
+</html>
